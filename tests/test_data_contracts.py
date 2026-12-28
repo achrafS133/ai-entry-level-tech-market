@@ -93,3 +93,24 @@ def test_tmdl_parameters_are_not_hardcoded_guids() -> None:
     )
     leftover = [m for m in guid.findall(tmdl) if m not in {"a1b2c3d4-obs-directlake-query"}]
     assert leftover == []
+
+
+def test_dim_source_tmdl_includes_page4_fields() -> None:
+    tmdl = (ROOT / "semantic_model" / "sm_ai_labor_directlake.tmdl").read_text(encoding="utf-8")
+    for col in ("verified_url", "publication_date", "access_notes"):
+        assert f"column {col}" in tmdl
+
+
+def test_dax_measures_are_unit_safe() -> None:
+    dax = (ROOT / "semantic_model" / "dax_measures.dax").read_text(encoding="utf-8")
+    assert "HASONEVALUE( fact_labor_market_metrics[unit] )" in dax
+    assert "AI Exposed Junior Employment Signal" not in dax
+    assert "BOK Youth Employment Change (Persons)" in dax
+    assert "Census Top-Decile Initial Employment (pp)" in dax
+    assert "Dallas Fed Exposed-Major Employment (pp)" in dax
+
+
+def test_readme_is_clean_utf8_without_null_bytes() -> None:
+    raw = (ROOT / "README.md").read_bytes()
+    assert b"\x00" not in raw
+    raw.decode("utf-8")

@@ -69,3 +69,37 @@ def test_key_generation_is_stable() -> None:
     assert stable_key("source", "SRC01") == stable_key("source", "SRC01")
     assert stable_key("source", "SRC01") != stable_key("source", "SRC02")
     assert date_key_from_year(2024) == 20240101
+
+
+def test_dim_source_includes_registry_audit_fields() -> None:
+    sources = load_csv("sources_17.csv")
+    metrics = [
+        row
+        for row in load_csv("metrics_verified.csv")
+        if row["record_status"] != "PLACEHOLDER_EXAMPLE"
+    ]
+    gold = build_gold_star(sources, metrics)
+    sample = gold["dim_source"][0]
+    for field in ("verified_url", "publication_date", "access_notes"):
+        assert field in sample
+
+
+def test_silver_dq_flags_forbidden_and_duplicate_inputs() -> None:
+    sources = load_csv("sources_17.csv")
+    metrics = load_csv("metrics_verified.csv")
+    bad_sources = sources + [
+        {**sources[0], "source_id": "SRC01"},
+        {
+            **sources[0],
+            "source_id": "SRC99",
+            "publisher": "YouTube Channel",
+            "url": "https://youtube.com/example",
+        },
+    ]
+    result = run_silver_dq(bad_sources, metrics)
+    audits = {row["check_name"] + ":" + row["table_name"]: row for row in result["silver_dq_audit"]}
+    assert audits["deduplication:silver_sources"]["status"] == "FAIL"
+    assert audits["forbidden_sources:silver_sources"]["status"] == "FAIL"
+    assert "excluded 1 PLACEHOLDER_EXAMPLE row(s)" in (
+        audits["placeholder_exclusion:silver_metrics"]["details"]
+    )

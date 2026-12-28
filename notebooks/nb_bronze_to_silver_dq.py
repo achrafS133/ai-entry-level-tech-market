@@ -199,6 +199,7 @@ def run_silver_dq(source_rows: list[dict], metric_rows: list[dict]) -> dict:
     source_missing = missing_columns(source_rows[0].keys() if source_rows else [], SOURCE_REQUIRED)
     metric_missing = missing_columns(metric_rows[0].keys() if metric_rows else [], METRIC_REQUIRED)
 
+    placeholder_count = sum(1 for row in metric_rows if is_placeholder_row(row))
     verified_metrics = [row for row in metric_rows if not is_placeholder_row(row)]
     normalized_metrics = []
     for row in verified_metrics:
@@ -266,12 +267,15 @@ def run_silver_dq(source_rows: list[dict], metric_rows: list[dict]) -> dict:
             ],
             checked_at,
         ),
-        audit_record(
-            "placeholder_exclusion",
-            "silver_metrics",
-            [],
-            checked_at,
-        ),
+        {
+            **audit_record(
+                "placeholder_exclusion",
+                "silver_metrics",
+                [],
+                checked_at,
+            ),
+            "details": f"excluded {placeholder_count} PLACEHOLDER_EXAMPLE row(s)",
+        },
     ]
     source_ids = {str(row.get("source_id")) for row in source_rows}
     ref_failures = [
@@ -286,7 +290,7 @@ def run_silver_dq(source_rows: list[dict], metric_rows: list[dict]) -> dict:
         "silver_metrics": normalized_metrics,
         "silver_sources": source_rows,
         "silver_dq_audit": audits,
-        "placeholder_rows_excluded": sum(1 for row in metric_rows if is_placeholder_row(row)),
+        "placeholder_rows_excluded": placeholder_count,
     }
 
 
@@ -303,11 +307,23 @@ def run_fabric_bronze_to_silver() -> None:
     spark = SparkSession.builder.getOrCreate()
     bronze_path = os.environ.get("ONELAKE_BRONZE_PATH", "Files/bronze/sources")
 
-    sources = spark.read.option("header", True).csv(f"{bronze_path}/sources_17.csv")
-    metrics = spark.read.option("header", True).csv(f"{bronze_path}/metrics_verified.csv")
+    raw_sources = spark.read.option("header", True).csv(f"{bronze_path}/sources_17.csv")
+    raw_metrics = spark.read.option("header", True).csv(f"{bronze_path}/metrics_verified.csv")
 
-    sources = sources.dropDuplicates(["source_id"])
-    metrics = metrics.dropDuplicates(["metric_id"])
+    # Audit raw Bronze inputs before deduplication/filtering so forbidden sources,
+    # duplicate keys, or invalid IDs are surfaced in silver_dq_audit instead of hidden.
+    raw_source_rows = [row.asDict() for row in raw_sources.collect()]
+    raw_metric_rows = [row.asDict() for row in raw_metrics.collect()]
+    dq = run_silver_dq(raw_source_rows, raw_metric_rows)
+    audit_df = spark.createDataFrame(dq["silver_dq_audit"])
+    audit_df.write.format("delta").mode("overwrite").saveAsTable("silver_dq_audit")
+
+    failed = [row for row in dq["silver_dq_audit"] if row["status"] == "FAIL"]
+    if failed:
+        raise RuntimeError(f"Silver DQ failed: {failed}")
+
+    sources = raw_sources.dropDuplicates(["source_id"])
+    metrics = raw_metrics.dropDuplicates(["metric_id"])
 
     period_norm = F.udf(lambda x: normalize_period_tag(x))
     metrics = metrics.withColumn("period_tag", period_norm(F.col("period_tag")))
@@ -322,18 +338,8 @@ def run_fabric_bronze_to_silver() -> None:
     silver_metrics = metrics.filter(~placeholder_flag)
     silver_sources = sources.filter(F.col("source_id").isin(sorted(ALLOWED_SOURCE_IDS)))
 
-    source_rows = [row.asDict() for row in silver_sources.collect()]
-    metric_rows = [row.asDict() for row in metrics.collect()]
-    dq = run_silver_dq(source_rows, metric_rows)
-    audit_df = spark.createDataFrame(dq["silver_dq_audit"])
-
     silver_sources.write.format("delta").mode("overwrite").saveAsTable("silver_sources")
     silver_metrics.write.format("delta").mode("overwrite").saveAsTable("silver_metrics")
-    audit_df.write.format("delta").mode("overwrite").saveAsTable("silver_dq_audit")
-
-    failed = [row for row in dq["silver_dq_audit"] if row["status"] == "FAIL"]
-    if failed:
-        raise RuntimeError(f"Silver DQ failed: {failed}")
 
 
 if __name__ == "__main__" and _fabric_runtime_enabled():

@@ -36,8 +36,11 @@ def build_dim_source(source_rows: list[dict]) -> list[dict]:
                 "publisher": row.get("publisher"),
                 "title": row.get("title"),
                 "url": row.get("url"),
+                "verified_url": row.get("verified_url"),
+                "publication_date": row.get("publication_date"),
                 "extract_status": row.get("extract_status"),
                 "geography": row.get("geography"),
+                "access_notes": row.get("access_notes"),
             }
         )
     return dim

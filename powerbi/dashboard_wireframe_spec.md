@@ -12,7 +12,7 @@ Slicers on every page: `period_tag`, `region`, `family`, `source_id`, `role_or_s
 
 | Zone | Visual | Fields / measures | Consulting takeaway |
 | --- | --- | --- | --- |
-| KPI strip | Cards | College Return Median; AI Exposed Junior Employment Signal; Graduate Underemployment Public Lede; Computing Enrollment Change | College can still pay for the median graduate (NY Fed 12.5% in 2024) while AI-exposed junior outcomes weakened after ChatGPT. |
+| KPI strip | Cards | College Return Median; Census Top-Decile Initial Employment (pp); Graduate Underemployment Public Lede; NSCRC 4-Yr CIS Enrollment Change (%) | College can still pay for the median graduate (NY Fed 12.5% in 2024) while AI-exposed junior outcomes weakened after ChatGPT. |
 | Left | Clustered column | Pre-AI Value vs Post-AI Value by selected metric family | Compare only metrics that share a unit. |
 | Right | Line | Metric YoY where a source published more than one year | Do not interpolate missing years. |
 | Bottom | Table | metric_name, value, unit, period_tag, source_id, source_citation | Citation is mandatory. |

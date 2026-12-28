@@ -23,22 +23,34 @@ Selected Metric Value :=
 SELECTEDVALUE( fact_labor_market_metrics[value] )
 
 Post-AI Value :=
-CALCULATE(
-    AVERAGE( fact_labor_market_metrics[value] ),
-    fact_labor_market_metrics[period_tag] = "Post-AI"
+IF(
+    HASONEVALUE( fact_labor_market_metrics[unit] ),
+    CALCULATE(
+        AVERAGE( fact_labor_market_metrics[value] ),
+        fact_labor_market_metrics[period_tag] = "Post-AI"
+    )
 )
 
 Pre-AI Value :=
-CALCULATE(
-    AVERAGE( fact_labor_market_metrics[value] ),
-    fact_labor_market_metrics[period_tag] = "Pre-AI"
+IF(
+    HASONEVALUE( fact_labor_market_metrics[unit] ),
+    CALCULATE(
+        AVERAGE( fact_labor_market_metrics[value] ),
+        fact_labor_market_metrics[period_tag] = "Pre-AI"
+    )
 )
 
 Pre-AI vs Post-AI Delta :=
-[Post-AI Value] - [Pre-AI Value]
+IF(
+    HASONEVALUE( fact_labor_market_metrics[unit] ),
+    [Post-AI Value] - [Pre-AI Value]
+)
 
 Pre-AI vs Post-AI Delta % :=
-DIVIDE( [Pre-AI vs Post-AI Delta], [Pre-AI Value] )
+IF(
+    HASONEVALUE( fact_labor_market_metrics[unit] ),
+    DIVIDE( [Pre-AI vs Post-AI Delta], [Pre-AI Value] )
+)
 
 Metric YoY :=
 VAR CurrentYear = SELECTEDVALUE( dim_date[year] )
@@ -49,7 +61,10 @@ VAR PriorValue =
         dim_date[year] = CurrentYear - 1
     )
 RETURN
-    CurrentValue - PriorValue
+    IF(
+        HASONEVALUE( fact_labor_market_metrics[unit] ) && NOT ISBLANK( CurrentYear ),
+        CurrentValue - PriorValue
+    )
 
 Sources Extracted :=
 CALCULATE(
@@ -66,14 +81,23 @@ CALCULATE(
 Source Coverage % :=
 DIVIDE( [Sources Extracted], DISTINCTCOUNT( dim_source[source_id] ) )
 
-AI Exposed Junior Employment Signal :=
+// Source-specific KPIs (never average incompatible units such as percentage points and persons)
+Census Top-Decile Initial Employment (pp) :=
 CALCULATE(
     AVERAGE( fact_labor_market_metrics[value] ),
-    fact_labor_market_metrics[metric_name] IN {
-        "initial_employment_decline_top_ai_exposed_decile",
-        "employment_probability_decline_exposed_majors",
-        "youth_employment_decline_jun2022_jun2026"
-    }
+    fact_labor_market_metrics[metric_name] = "initial_employment_decline_top_ai_exposed_decile"
+)
+
+Dallas Fed Exposed-Major Employment (pp) :=
+CALCULATE(
+    AVERAGE( fact_labor_market_metrics[value] ),
+    fact_labor_market_metrics[metric_name] = "employment_probability_decline_exposed_majors"
+)
+
+BOK Youth Employment Change (Persons) :=
+CALCULATE(
+    AVERAGE( fact_labor_market_metrics[value] ),
+    fact_labor_market_metrics[metric_name] = "youth_employment_decline_jun2022_jun2026"
 )
 
 Graduate Underemployment Public Lede :=
@@ -88,13 +112,16 @@ CALCULATE(
     fact_labor_market_metrics[metric_name] = "college_return_median_graduate"
 )
 
-Computing Enrollment Change :=
+NSCRC 4-Yr CIS Enrollment Change (%) :=
 CALCULATE(
     AVERAGE( fact_labor_market_metrics[value] ),
-    fact_labor_market_metrics[metric_name] IN {
-        "cis_enrollment_change_4year_fall_2026",
-        "computing_major_enrollment_drop_since_2024"
-    }
+    fact_labor_market_metrics[metric_name] = "cis_enrollment_change_4year_fall_2026"
+)
+
+Anthropic Computing Enrollment vs 2024 Peak (%) :=
+CALCULATE(
+    AVERAGE( fact_labor_market_metrics[value] ),
+    fact_labor_market_metrics[metric_name] = "computing_major_enrollment_drop_since_2024"
 )
 
 Citation Visible :=

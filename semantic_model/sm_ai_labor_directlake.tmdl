@@ -45,9 +45,15 @@ database sm_ai_labor_directlake
 				dataType: string
 			column url
 				dataType: string
+			column verified_url
+				dataType: string
+			column publication_date
+				dataType: string
 			column extract_status
 				dataType: string
 			column geography
+				dataType: string
+			column access_notes
 				dataType: string
 
 		table dim_date

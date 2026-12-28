@@ -1,0 +1,17 @@
+[project]
+name = "ai-entry-level-tech-market"
+version = "1.0.0"
+description = "Microsoft Fabric observatory of verified Pre-AI vs Post-AI entry-level labor evidence."
+requires-python = ">=3.11"
+readme = "README.md"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["notebooks"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]

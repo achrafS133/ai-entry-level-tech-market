@@ -1,0 +1,145 @@
+// Direct Lake semantic model for the AI & Entry-Level Tech Market Observatory.
+// Workspace and lakehouse IDs are parameters. Replace via config/env; never hardcode secrets.
+// Parameters:
+//   WORKSPACE_ID      = <WORKSPACE_ID>
+//   GOLD_LAKEHOUSE_ID = <GOLD_LAKEHOUSE_ID>
+
+database sm_ai_labor_directlake
+	compatibilityLevel: 1604
+	model Model
+		culture: en-US
+		defaultPowerBIDataSourceVersion: powerBI_V3
+		discourageImplicitMeasures
+		sourceQueryCulture: en-US
+		dataAccessOptions
+			legacyRedirects
+			returnErrorValuesAsNull
+
+		expression DatabaseQuery =
+			let
+				Source = AzureStorage.DataLake(
+					"https://onelake.dfs.fabric.microsoft.com/<WORKSPACE_ID>/<GOLD_LAKEHOUSE_ID>",
+					[HierarchicalNavigation = true]
+				)
+			in
+				Source
+			lineageTag: a1b2c3d4-obs-directlake-query
+
+		table dim_source
+			lineageTag: dim-source
+			partition dim_source = entity
+				mode: directLake
+				entityName: dim_source
+				schemaName: dbo
+				expressionSource: DatabaseQuery
+			column source_key
+				dataType: string
+				isKey
+			column source_id
+				dataType: string
+			column family
+				dataType: string
+			column publisher
+				dataType: string
+			column title
+				dataType: string
+			column url
+				dataType: string
+			column extract_status
+				dataType: string
+			column geography
+				dataType: string
+
+		table dim_date
+			lineageTag: dim-date
+			partition dim_date = entity
+				mode: directLake
+				entityName: dim_date
+				schemaName: dbo
+				expressionSource: DatabaseQuery
+			column date_key
+				dataType: int64
+				isKey
+			column year
+				dataType: int64
+			column period_tag_calendar
+				dataType: string
+			column chatgpt_cutoff_note
+				dataType: string
+
+		table dim_geography
+			lineageTag: dim-geography
+			partition dim_geography = entity
+				mode: directLake
+				entityName: dim_geography
+				schemaName: dbo
+				expressionSource: DatabaseQuery
+			column geography_key
+				dataType: string
+				isKey
+			column region
+				dataType: string
+
+		table dim_role_skill
+			lineageTag: dim-role-skill
+			partition dim_role_skill = entity
+				mode: directLake
+				entityName: dim_role_skill
+				schemaName: dbo
+				expressionSource: DatabaseQuery
+			column role_skill_key
+				dataType: string
+				isKey
+			column role_or_skill
+				dataType: string
+
+		table fact_labor_market_metrics
+			lineageTag: fact-labor
+			partition fact_labor_market_metrics = entity
+				mode: directLake
+				entityName: fact_labor_market_metrics
+				schemaName: dbo
+				expressionSource: DatabaseQuery
+			column metric_key
+				dataType: string
+				isKey
+			column metric_id
+				dataType: string
+			column source_key
+				dataType: string
+			column date_key
+				dataType: int64
+			column geography_key
+				dataType: string
+			column role_skill_key
+				dataType: string
+			column metric_name
+				dataType: string
+			column period_tag
+				dataType: string
+			column value
+				dataType: double
+			column unit
+				dataType: string
+			column source_citation
+				dataType: string
+			column record_status
+				dataType: string
+
+		relationship fact_source
+			fromColumn: fact_labor_market_metrics.source_key
+			toColumn: dim_source.source_key
+		relationship fact_date
+			fromColumn: fact_labor_market_metrics.date_key
+			toColumn: dim_date.date_key
+		relationship fact_geography
+			fromColumn: fact_labor_market_metrics.geography_key
+			toColumn: dim_geography.geography_key
+		relationship fact_role
+			fromColumn: fact_labor_market_metrics.role_skill_key
+			toColumn: dim_role_skill.role_skill_key
+
+		annotation PBI_QueryOrder = ["DatabaseQuery"]
+		annotation __PBI_TimeIntelligenceEnabled = 0
+		annotation DirectLakeWorkspaceId = <WORKSPACE_ID>
+		annotation DirectLakeLakehouseId = <GOLD_LAKEHOUSE_ID>

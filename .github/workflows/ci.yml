@@ -1,0 +1,38 @@
+name: observatory-ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint-test-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install tools
+        run: pip install ruff pytest
+      - name: Ruff
+        run: ruff check notebooks tests
+      - name: Pytest
+        run: pytest -q
+      - name: CSV and TMDL guards
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import csv, re, json
+          root = Path(".")
+          sources = list(csv.DictReader((root/"data/sources_17.csv").open(encoding="utf-8")))
+          assert len(sources) == 17
+          blob = (root/"data/sources_17.csv").read_text(encoding="utf-8").lower()
+          for token in ["youtube", "aj+", "linkedin.com", "github.com"]:
+              assert token not in blob
+          tmdl = (root/"semantic_model/sm_ai_labor_directlake.tmdl").read_text(encoding="utf-8")
+          assert "<WORKSPACE_ID>" in tmdl and "<GOLD_LAKEHOUSE_ID>" in tmdl
+          assert "directLake" in tmdl
+          contract = json.loads((root/"data/schema_contract.json").read_text(encoding="utf-8"))
+          assert contract["zero_fabrication"] is True
+          print("csv-tmdl-ok")
+          PY

@@ -1,0 +1,116 @@
+{
+  "contract_name": "ai_entry_level_tech_market_observatory",
+  "version": "1.0.0",
+  "zero_fabrication": true,
+  "allowed_period_tags": ["Pre-AI", "Post-AI"],
+  "allowed_extract_status": [
+    "EXTRACTED",
+    "PENDING_MANUAL_EXTRACT",
+    "PLACEHOLDER_EXAMPLE"
+  ],
+  "allowed_record_status": [
+    "VERIFIED",
+    "VERIFIED_PUBLIC_LEDE",
+    "PLACEHOLDER_EXAMPLE"
+  ],
+  "forbidden_source_tokens": ["youtube", "aj+", "ajplus", "github", "linkedin"],
+  "bronze": {
+    "landing_path": "Files/bronze/sources/",
+    "files": {
+      "sources_17.csv": {
+        "required_columns": [
+          "source_id",
+          "family",
+          "publisher",
+          "title",
+          "url",
+          "publication_date",
+          "geography",
+          "extract_status",
+          "access_notes"
+        ],
+        "primary_key": ["source_id"],
+        "expected_row_count": 17,
+        "source_id_pattern": "^SRC(0[1-9]|1[0-7])$"
+      },
+      "metrics_verified.csv": {
+        "required_columns": [
+          "metric_id",
+          "source_id",
+          "metric_name",
+          "period_tag",
+          "year",
+          "region",
+          "value",
+          "unit",
+          "source_citation"
+        ],
+        "primary_key": ["metric_id"],
+        "non_nullable": [
+          "metric_id",
+          "source_id",
+          "metric_name",
+          "period_tag",
+          "year",
+          "region",
+          "unit",
+          "source_citation"
+        ]
+      }
+    }
+  },
+  "silver": {
+    "tables": {
+      "silver_sources": {
+        "primary_key": ["source_id"]
+      },
+      "silver_metrics": {
+        "primary_key": ["metric_id"],
+        "exclude_record_status": ["PLACEHOLDER_EXAMPLE"]
+      },
+      "silver_dq_audit": {
+        "required_columns": [
+          "audit_id",
+          "check_name",
+          "table_name",
+          "status",
+          "failed_count",
+          "checked_at",
+          "details"
+        ]
+      }
+    },
+    "dq_checks": [
+      "schema_enforcement",
+      "deduplication",
+      "period_normalization",
+      "completeness",
+      "freshness",
+      "range_checks",
+      "referential_integrity",
+      "placeholder_exclusion",
+      "pending_source_no_guessed_metrics"
+    ]
+  },
+  "gold": {
+    "tables": [
+      "dim_source",
+      "dim_date",
+      "dim_geography",
+      "dim_role_skill",
+      "fact_labor_market_metrics"
+    ],
+    "v_order": true,
+    "direct_lake": true
+  },
+  "range_rules": {
+    "year_min": 1970,
+    "year_max": 2026,
+    "percent_units": ["percent", "percentage_points", "percent_per_year", "percentage_points_per_year"],
+    "percent_abs_max": 200
+  },
+  "freshness": {
+    "max_publication_lag_days_for_post_ai_extracts": 800,
+    "as_of_date": "2026-12-28"
+  }
+}

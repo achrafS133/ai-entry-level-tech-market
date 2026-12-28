@@ -1,0 +1,101 @@
+// DAX measures for sm_ai_labor_directlake
+// All measures operate on verified Gold facts. Placeholder rows are excluded upstream.
+
+Verified Metric Count :=
+CALCULATE(
+    COUNTROWS( fact_labor_market_metrics ),
+    fact_labor_market_metrics[record_status] <> "PLACEHOLDER_EXAMPLE"
+)
+
+Post-AI Metric Count :=
+CALCULATE(
+    [Verified Metric Count],
+    fact_labor_market_metrics[period_tag] = "Post-AI"
+)
+
+Pre-AI Metric Count :=
+CALCULATE(
+    [Verified Metric Count],
+    fact_labor_market_metrics[period_tag] = "Pre-AI"
+)
+
+Selected Metric Value :=
+SELECTEDVALUE( fact_labor_market_metrics[value] )
+
+Post-AI Value :=
+CALCULATE(
+    AVERAGE( fact_labor_market_metrics[value] ),
+    fact_labor_market_metrics[period_tag] = "Post-AI"
+)
+
+Pre-AI Value :=
+CALCULATE(
+    AVERAGE( fact_labor_market_metrics[value] ),
+    fact_labor_market_metrics[period_tag] = "Pre-AI"
+)
+
+Pre-AI vs Post-AI Delta :=
+[Post-AI Value] - [Pre-AI Value]
+
+Pre-AI vs Post-AI Delta % :=
+DIVIDE( [Pre-AI vs Post-AI Delta], [Pre-AI Value] )
+
+Metric YoY :=
+VAR CurrentYear = SELECTEDVALUE( dim_date[year] )
+VAR CurrentValue = [Selected Metric Value]
+VAR PriorValue =
+    CALCULATE(
+        AVERAGE( fact_labor_market_metrics[value] ),
+        dim_date[year] = CurrentYear - 1
+    )
+RETURN
+    CurrentValue - PriorValue
+
+Sources Extracted :=
+CALCULATE(
+    DISTINCTCOUNT( dim_source[source_id] ),
+    dim_source[extract_status] = "EXTRACTED"
+)
+
+Sources Pending Manual Extract :=
+CALCULATE(
+    DISTINCTCOUNT( dim_source[source_id] ),
+    dim_source[extract_status] = "PENDING_MANUAL_EXTRACT"
+)
+
+Source Coverage % :=
+DIVIDE( [Sources Extracted], DISTINCTCOUNT( dim_source[source_id] ) )
+
+AI Exposed Junior Employment Signal :=
+CALCULATE(
+    AVERAGE( fact_labor_market_metrics[value] ),
+    fact_labor_market_metrics[metric_name] IN {
+        "initial_employment_decline_top_ai_exposed_decile",
+        "employment_probability_decline_exposed_majors",
+        "youth_employment_decline_jun2022_jun2026"
+    }
+)
+
+Graduate Underemployment Public Lede :=
+CALCULATE(
+    AVERAGE( fact_labor_market_metrics[value] ),
+    fact_labor_market_metrics[metric_name] = "young_grad_underemployment_rate"
+)
+
+College Return Median :=
+CALCULATE(
+    AVERAGE( fact_labor_market_metrics[value] ),
+    fact_labor_market_metrics[metric_name] = "college_return_median_graduate"
+)
+
+Computing Enrollment Change :=
+CALCULATE(
+    AVERAGE( fact_labor_market_metrics[value] ),
+    fact_labor_market_metrics[metric_name] IN {
+        "cis_enrollment_change_4year_fall_2026",
+        "computing_major_enrollment_drop_since_2024"
+    }
+)
+
+Citation Visible :=
+SELECTEDVALUE( fact_labor_market_metrics[source_citation] )
